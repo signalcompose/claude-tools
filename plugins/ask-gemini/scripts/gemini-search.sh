@@ -59,13 +59,8 @@ if [ -n "$AGY_MODEL" ]; then
     MODEL_ARGS=(--model "$AGY_MODEL")
 fi
 
-# Safety (issue #294): web pages are untrusted input, so the agent must not be able to
-# act on instructions planted in them. Measured with agy 1.5.23 (--print):
-#   - without --sandbox, commands wrote outside the working folder with no prompt
-#   - --sandbox alone (proceed-in-sandbox) still allowed reading $HOME and curl
-#   - --settings '{"toolPermission":"strict"}' (this run only, never saved) denied
-#     commands and file reads in headless mode, and web search still worked
-# The working folder is a dedicated empty folder, not the caller's repository.
+# Safety: web pages are untrusted, so the agent must not be able to act on instructions
+# planted in them. Why these flags (with measurements): README "Security model", issue #294.
 SEARCH_DIR="${AGY_SEARCH_DIR:-$HOME/.cache/agy-search}"
 if ! mkdir -p "$SEARCH_DIR" || ! cd "$SEARCH_DIR"; then
     echo "ERROR: cannot use search folder: $SEARCH_DIR" >&2
@@ -83,7 +78,14 @@ else
     echo "WARNING: No timeout command available (gtimeout/timeout not found)." >&2
     echo "Command will run without timeout protection. On macOS: brew install coreutils" >&2
 fi
+TIMEOUT_SECS=300
+TIMEOUT_PREFIX=()
+if [ -n "$TIMEOUT_CMD" ]; then
+    TIMEOUT_PREFIX=("$TIMEOUT_CMD" "$TIMEOUT_SECS")
+fi
 
+# The last sentence of the prompt is not a defense (strict is); it only saves the agent
+# from trying tools that strict will deny.
 PROMPT="WebSearch: $QUERY
 
 Please search the web and provide comprehensive, up-to-date information about the query above. Include:
@@ -94,21 +96,17 @@ Please search the web and provide comprehensive, up-to-date information about th
 
 Do not create files and do not run terminal commands."
 
-# Execute with timeout (300 seconds; one search usually takes 40-100 seconds) or without if no timeout command available.
+# One search usually takes 40-130 seconds. Output is buffered so an empty answer can be detected.
 # NOTE: `</dev/null` is required (see header) to avoid a hang in non-TTY contexts.
 set +e  # Temporarily disable exit on error to capture exit code
-if [ -n "$TIMEOUT_CMD" ]; then
-    OUTPUT=$($TIMEOUT_CMD 300 "$AGY_BIN" "${SAFETY_ARGS[@]}" "${MODEL_ARGS[@]}" --print "$PROMPT" </dev/null)
-else
-    OUTPUT=$("$AGY_BIN" "${SAFETY_ARGS[@]}" "${MODEL_ARGS[@]}" --print "$PROMPT" </dev/null)
-fi
+OUTPUT=$("${TIMEOUT_PREFIX[@]}" "$AGY_BIN" "${SAFETY_ARGS[@]}" "${MODEL_ARGS[@]}" --print "$PROMPT" </dev/null)
 
 EXIT_CODE=$?
 set -e  # Re-enable exit on error
 
 if [ $EXIT_CODE -eq 124 ] && [ -n "$TIMEOUT_CMD" ]; then
     echo ""
-    echo "ERROR: Search timed out after 300 seconds."
+    echo "ERROR: Search timed out after $TIMEOUT_SECS seconds."
     echo "Try a more specific query or check your network connection."
     exit 124
 elif [ $EXIT_CODE -ne 0 ]; then

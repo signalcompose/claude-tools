@@ -11,7 +11,7 @@ Google Antigravity CLI (`agy`) integration for web search in Claude Code.
 
 - Web search using Antigravity CLI (`agy`)
 - Forked context to avoid main context pollution
-- 300-second timeout for reliability
+- 300-second timeout (one search usually takes 40–130 seconds; the answer is printed at the end, not streamed)
 - Runs `agy` with `--sandbox` and a per-run `strict` tool permission (see Security model)
 
 ## Security model
@@ -29,6 +29,10 @@ Measured on 2026-12-04 (agy 1.5.23, `--print`): without `--sandbox`, commands wr
 the working folder with no prompt. With `--sandbox` alone (`proceed-in-sandbox`), writes
 outside were blocked, but reading files in `$HOME` and `curl` still worked. Adding `strict`
 blocked the commands and the file read, and web search still worked.
+
+The prompt also asks the agent not to create files or run commands. That sentence is not a
+defense (a planted instruction can override it); it only saves the agent from trying tools
+that `strict` will deny.
 
 ## Prerequisites
 
@@ -126,7 +130,7 @@ Run `agy` in your terminal to complete browser sign-in.
 
 ### Search timeout
 
-The search has a 300-second timeout (one search usually takes 40–100 seconds). Try a more specific query if searches are timing out.
+The search has a 300-second timeout. Try a more specific query if searches are timing out.
 
 ### Empty result
 

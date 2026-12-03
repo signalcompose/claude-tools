@@ -32,9 +32,7 @@ Run the search with the provided query:
 ${CLAUDE_PLUGIN_ROOT}/scripts/gemini-search.sh "$ARGUMENTS"
 ```
 
-When calling the Bash tool, set `dangerouslyDisableSandbox: true` to allow configuration file operations, and a Bash timeout of at least 330000 ms (the script allows 300 seconds).
-
-The script itself runs `agy` inside agy's own sandbox with a per-run `strict` tool permission, in a dedicated empty folder, so instructions planted in web pages cannot run commands or read your files.
+When calling the Bash tool, set `dangerouslyDisableSandbox: true` to allow configuration file operations, and a Bash timeout of at least 330000 ms (the script's own timeout is in the plugin README). The script's safety settings are described in the plugin README, Security model.
 
 ## Step 3: Summarize Results
 
