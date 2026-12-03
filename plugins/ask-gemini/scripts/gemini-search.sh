@@ -66,6 +66,12 @@ if ! mkdir -p "$SEARCH_DIR" || ! cd "$SEARCH_DIR"; then
     echo "ERROR: cannot use search folder: $SEARCH_DIR" >&2
     exit 1
 fi
+shopt -s nullglob dotglob
+SEARCH_DIR_ENTRIES=(*)
+shopt -u nullglob dotglob
+if [ "${#SEARCH_DIR_ENTRIES[@]}" -gt 0 ]; then
+    echo "WARNING: search folder is not empty: $SEARCH_DIR" >&2
+fi
 SAFETY_ARGS=(--sandbox --settings '{"toolPermission":"strict"}')
 
 # Determine timeout command (gtimeout for macOS with coreutils, timeout for Linux)
@@ -103,6 +109,11 @@ OUTPUT=$("${TIMEOUT_PREFIX[@]}" "$AGY_BIN" "${SAFETY_ARGS[@]}" "${MODEL_ARGS[@]}
 
 EXIT_CODE=$?
 set -e  # Re-enable exit on error
+
+if [ "$EXIT_CODE" -ne 0 ] && [ -n "${OUTPUT//[[:space:]]/}" ]; then
+    echo "agy output before the failure:" >&2
+    printf '%s\n' "$OUTPUT" >&2
+fi
 
 if [ $EXIT_CODE -eq 124 ] && [ -n "$TIMEOUT_CMD" ]; then
     echo ""

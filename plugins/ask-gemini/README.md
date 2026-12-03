@@ -11,7 +11,7 @@ Google Antigravity CLI (`agy`) integration for web search in Claude Code.
 
 - Web search using Antigravity CLI (`agy`)
 - Forked context to avoid main context pollution
-- 300-second timeout (one search usually takes 40–130 seconds; the answer is printed at the end, not streamed)
+- 300-second timeout when `gtimeout` or `timeout` is available (runs without a timeout limit and prints a warning if neither is installed; one search usually takes 40–130 seconds; the answer is printed at the end, not streamed)
 - Runs `agy` with `--sandbox` and a per-run `strict` tool permission (see Security model)
 
 ## Security model
@@ -23,7 +23,8 @@ Web search reads untrusted pages, so a page could carry instructions aimed at th
 - `--settings '{"toolPermission":"strict"}'`: for this run only (never saved), terminal
   commands and file reads that need approval are denied in headless mode
 - The working folder is a dedicated empty folder (`~/.cache/agy-search`, override with
-  `AGY_SEARCH_DIR`), not your repository
+  `AGY_SEARCH_DIR`), not your repository. If you override `AGY_SEARCH_DIR`, keep that
+  folder empty yourself (the script warns on stderr if it already contains files)
 
 Measured on 2026-12-04 (agy 1.5.23, `--print`): without `--sandbox`, commands wrote outside
 the working folder with no prompt. With `--sandbox` alone (`proceed-in-sandbox`), writes
@@ -130,11 +131,19 @@ Run `agy` in your terminal to complete browser sign-in.
 
 ### Search timeout
 
-The search has a 300-second timeout. Try a more specific query if searches are timing out.
+The search has a 300-second timeout when `gtimeout` or `timeout` is available (otherwise it runs without a timeout limit and prints a warning to stderr). Try a more specific query if searches are timing out.
 
 ### Empty result
 
-Under `strict`, a run whose agent tried a blocked tool can end with an empty answer. The script reports this as an error; retry with a plainer query.
+Under `strict`, a blocked tool may stop the run and leave an empty answer (other issues can also cause an empty response). The script reports this as an error; retry with a plainer query.
+
+## Testing
+
+Run the script tests (uses a stub `agy` binary and does not call the real CLI or network):
+
+```bash
+bash plugins/ask-gemini/tests/gemini-search-test.sh
+```
 
 ## License
 
