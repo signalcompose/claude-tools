@@ -32,7 +32,7 @@ Run the search with the provided query:
 ${CLAUDE_PLUGIN_ROOT}/scripts/gemini-search.sh "$ARGUMENTS"
 ```
 
-When calling the Bash tool, set `dangerouslyDisableSandbox: true` to allow configuration file operations.
+When calling the Bash tool, set `dangerouslyDisableSandbox: true` to allow configuration file operations, and a Bash timeout of at least 330000 ms (the script's own timeout is in the plugin README). The script's safety settings are described in the plugin README, Security model.
 
 ## Step 3: Summarize Results
 

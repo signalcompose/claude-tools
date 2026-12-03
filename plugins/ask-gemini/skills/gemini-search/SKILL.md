@@ -75,7 +75,8 @@ ${CLAUDE_PLUGIN_ROOT}/scripts/gemini-search.sh "AI regulation updates January 20
 
 2. **Execute Search**
    - Run gemini-search.sh with query
-   - Wait for results (120s timeout)
+   - Set the Bash tool timeout to at least 330000 ms (the script's own timeout is in the plugin README)
+   - Wait for results (one search usually takes 40–130 seconds)
 
 3. **Process Results**
    - Summarize key findings
@@ -95,8 +96,10 @@ ${CLAUDE_PLUGIN_ROOT}/scripts/gemini-search.sh "AI regulation updates January 20
 
 - Uses the Antigravity CLI default model (web grounding works well with it)
 - Override with the `AGY_MODEL` environment variable (run `agy models` for names)
-- 120-second timeout to prevent hanging
-- The script runs `agy --print "<query>" </dev/null`; the stdin redirect is
-  required so `agy` does not block on a missing terminal in non-TTY contexts
-  (such as Claude Code's Bash tool)
+- Timeout and safety settings (`--sandbox`, per-run `strict` tool permission, dedicated empty
+  folder `~/.cache/agy-search` / `AGY_SEARCH_DIR`): see the plugin README
+- The script runs `agy` in the search folder with the safety flags from the
+  README (`--sandbox`, per-run `strict`) and `--print "<query>" </dev/null`;
+  the stdin redirect is required so `agy` does not block on a missing terminal
+  in non-TTY contexts (such as Claude Code's Bash tool)
 - Results are returned to the forked context to avoid main context pollution
