@@ -59,6 +59,20 @@ if [ -n "$AGY_MODEL" ]; then
     MODEL_ARGS=(--model "$AGY_MODEL")
 fi
 
+# Safety (issue #294): web pages are untrusted input, so the agent must not be able to
+# act on instructions planted in them. Measured with agy 1.5.23 (--print):
+#   - without --sandbox, commands wrote outside the working folder with no prompt
+#   - --sandbox alone (proceed-in-sandbox) still allowed reading $HOME and curl
+#   - --settings '{"toolPermission":"strict"}' (this run only, never saved) denied
+#     commands and file reads in headless mode, and web search still worked
+# The working folder is a dedicated empty folder, not the caller's repository.
+SEARCH_DIR="${AGY_SEARCH_DIR:-$HOME/.cache/agy-search}"
+if ! mkdir -p "$SEARCH_DIR" || ! cd "$SEARCH_DIR"; then
+    echo "ERROR: cannot use search folder: $SEARCH_DIR" >&2
+    exit 1
+fi
+SAFETY_ARGS=(--sandbox --settings '{"toolPermission":"strict"}')
+
 # Determine timeout command (gtimeout for macOS with coreutils, timeout for Linux)
 if command -v gtimeout &> /dev/null; then
     TIMEOUT_CMD="gtimeout"
@@ -76,15 +90,17 @@ Please search the web and provide comprehensive, up-to-date information about th
 - Key findings and facts
 - Relevant sources (URLs when available)
 - Current/latest information
-- Summary of the most important points"
+- Summary of the most important points
 
-# Execute with timeout (120 seconds) or without if no timeout command available.
+Do not create files and do not run terminal commands."
+
+# Execute with timeout (300 seconds; one search usually takes 40-100 seconds) or without if no timeout command available.
 # NOTE: `</dev/null` is required (see header) to avoid a hang in non-TTY contexts.
 set +e  # Temporarily disable exit on error to capture exit code
 if [ -n "$TIMEOUT_CMD" ]; then
-    $TIMEOUT_CMD 120 "$AGY_BIN" "${MODEL_ARGS[@]}" --print "$PROMPT" </dev/null
+    OUTPUT=$($TIMEOUT_CMD 300 "$AGY_BIN" "${SAFETY_ARGS[@]}" "${MODEL_ARGS[@]}" --print "$PROMPT" </dev/null)
 else
-    "$AGY_BIN" "${MODEL_ARGS[@]}" --print "$PROMPT" </dev/null
+    OUTPUT=$("$AGY_BIN" "${SAFETY_ARGS[@]}" "${MODEL_ARGS[@]}" --print "$PROMPT" </dev/null)
 fi
 
 EXIT_CODE=$?
@@ -92,7 +108,7 @@ set -e  # Re-enable exit on error
 
 if [ $EXIT_CODE -eq 124 ] && [ -n "$TIMEOUT_CMD" ]; then
     echo ""
-    echo "ERROR: Search timed out after 120 seconds."
+    echo "ERROR: Search timed out after 300 seconds."
     echo "Try a more specific query or check your network connection."
     exit 124
 elif [ $EXIT_CODE -ne 0 ]; then
@@ -103,4 +119,12 @@ elif [ $EXIT_CODE -ne 0 ]; then
     exit $EXIT_CODE
 fi
 
+# Under strict, a run whose agent tried a blocked tool can end with an empty answer.
+if [ -z "${OUTPUT//[[:space:]]/}" ]; then
+    echo "ERROR: agy returned an empty answer (a blocked tool may have stopped the run)." >&2
+    echo "Retry with a plainer query." >&2
+    exit 1
+fi
+
+printf '%s\n' "$OUTPUT"
 exit 0
