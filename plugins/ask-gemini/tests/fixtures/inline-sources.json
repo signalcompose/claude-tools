@@ -1,0 +1,14 @@
+{
+  "status": "completed",
+  "steps": [
+    {
+      "type": "model_output",
+      "content": [
+        {
+          "type": "text",
+          "text": "An answer without citations.\n\nSources:\n- https://example.com/inline"
+        }
+      ]
+    }
+  ]
+}

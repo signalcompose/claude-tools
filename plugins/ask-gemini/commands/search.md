@@ -20,11 +20,12 @@ If the check fails, follow its diagnostic to install the CLI or configure creden
 "${CLAUDE_PLUGIN_ROOT}/scripts/gemini-search.sh" "$ARGUMENTS"
 ```
 
-Start with Claude Code's sandbox enabled. This is expected to work when network
-and credential access are available. If it fails with a network, TLS, or keychain
-access error, add `generativelanguage.googleapis.com` to
-`sandbox.network.allowedDomains` or retry outside the sandbox
-(`dangerouslyDisableSandbox: true`).
+Live searches in Claude Code's sandbox are unverified. Try with the sandbox enabled
+first. If the search fails with a network error, retry with
+`dangerouslyDisableSandbox: true`.
+
+When `ASK_GEMINI_TIMEOUT` is 100 seconds or more, set the Bash tool's `timeout`
+to at least that value plus 30 seconds, expressed in milliseconds.
 
 ## Step 3 — Summarize results
 

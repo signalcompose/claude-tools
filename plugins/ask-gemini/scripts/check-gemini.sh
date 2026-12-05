@@ -30,7 +30,14 @@ INSTALL
         return 1
     fi
 
-    credential_source=$("$GEMINI_API_BIN" whoami --no-interactive --color never --jq '[.credentials["api-key"].source, .credentials["access-token"].source] | map(select(. != null and . != "unset")) | .[0] // "unset"') || return 1
+    credential_source=$("$GEMINI_API_BIN" whoami --no-interactive --color never --jq '
+        if (.credentials? // null | type) == "object" then
+            [.credentials["api-key"].source, .credentials["access-token"].source]
+            | map(select(. != null and . != "unset")) | .[0] // "unset"
+        else
+            "unexpected-credentials-shape"
+        end
+    ') || return 1
     case "$credential_source" in
         env|keyring|config)
             printf 'OK: gemini-api at %s; credential source: %s\n' "$GEMINI_API_BIN" "$credential_source" >&2
@@ -38,6 +45,10 @@ INSTALL
         unset)
             printf '%s\n' 'ERROR: No Gemini API credentials. Use export GEMINI_API_KEY=… or run gemini-api configure.' >&2
             return 3
+            ;;
+        unexpected-credentials-shape)
+            printf '%s\n' 'ERROR: Unexpected gemini-api whoami format (expected 0.6.0).' >&2
+            return 1
             ;;
         *)
             printf '%s\n' 'ERROR: Unexpected credential source from gemini-api whoami.' >&2

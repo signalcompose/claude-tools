@@ -46,16 +46,14 @@ the answer and adds a Sources section when the API provides URL citations.
 | Environment variable | Default | Purpose |
 |---|---|---|
 | `ASK_GEMINI_MODEL` | `gemini-flash-latest` | Gemini model to request |
-| `ASK_GEMINI_TIMEOUT` | `120` | Timeout in seconds per HTTP request. Also limits the overall search when `gtimeout` or `timeout` is available |
+| `ASK_GEMINI_TIMEOUT` | `90` | Timeout in seconds per HTTP request. Also limits the overall search when `gtimeout` or `timeout` is available |
 
 ## Security and data
 
-Google's server-side tools `google_search` and `url_context` search and read web pages.
-The local `gemini-api` process acts as an HTTP client for this request. Gemini's response
-has no local tool that could read files or run commands through the client, which removes
-the path described in [#294](https://github.com/signalcompose/claude-tools/issues/294).
-The answer can still carry instructions from web content. Claude treats the output as
-untrusted data and ignores those instructions.
+The request declares only Google's server-side `google_search` tool. The local
+`gemini-api` process acts as the HTTP client. The system prompt instructs Gemini
+to treat web page content as data. The command and skill instruct Claude to treat
+the search output as untrusted data and ignore embedded instructions.
 
 The query goes to Google, so keep secrets out of it. The plugin sends `store=false`
 to opt out of saving the interaction for later retrieval.
@@ -64,11 +62,9 @@ to opt out of saving the interaction for later retrieval.
 
 ## Troubleshooting
 
-Start with Claude Code's sandbox enabled. Search is expected to work there when
-network and credential access are available. If it fails with a network, TLS,
-or keychain access error, add `generativelanguage.googleapis.com` to
-`sandbox.network.allowedDomains` or retry outside the sandbox
-(`dangerouslyDisableSandbox: true`).
+Live searches in Claude Code's sandbox are unverified. Try with the sandbox enabled
+first. If the search fails with a network error, retry with
+`dangerouslyDisableSandbox: true`.
 
 | Exit code | What to do |
 |---|---|

@@ -1,6 +1,11 @@
 #!/bin/bash
 set -euo pipefail
 
+if ! command -v jq >/dev/null; then
+    printf '%s\n' 'ERROR: The fake gemini-api requires jq.' >&2
+    exit 1
+fi
+
 command_name=$1
 shift
 logged_args=()
@@ -28,10 +33,14 @@ if [[ $command_name == whoami ]]; then
         printf '%s\n' 'Synthetic whoami error.' >&2
         exit 2
     fi
-    /usr/bin/jq -n --arg source "${FAKE_GA_KEY_SOURCE:-env}" \
+    if [[ -n ${FAKE_GA_WHOAMI_JSON:-} ]]; then
+        jq -r "${expr:-.}" <<<"$FAKE_GA_WHOAMI_JSON"
+        exit
+    fi
+    jq -n --arg source "${FAKE_GA_KEY_SOURCE:-env}" \
         --arg token_source "${FAKE_GA_TOKEN_SOURCE:-unset}" \
         '{"credentials":{"api-key":{"source":$source,"value":"SE******89"},"access-token":{"source":$token_source}}}' |
-        /usr/bin/jq -r "${expr:-.}"
+        jq -r "${expr:-.}"
     exit
 fi
 [[ $command_name == generate ]] || exit 2
@@ -56,15 +65,11 @@ case $mode in
 esac
 
 case $mode in
-    ok|no-citations|empty|incomplete|failed)
-        /usr/bin/jq -r "$expr" "$FAKE_GA_FIXTURES/$mode.json"
+    ok|no-citations|empty|incomplete|failed|inline-sources)
+        jq -r "$expr" "$FAKE_GA_FIXTURES/$mode.json"
         if [[ $mode == ok ]]; then
             printf '%s\n' 'Synthetic CLI notice.' >&2
         fi
-        ;;
-    inline-sources)
-        /usr/bin/jq '.steps[0].content[0].text += "\n\nSources:\n- https://example.com/inline"' \
-            "$FAKE_GA_FIXTURES/no-citations.json" | /usr/bin/jq -r "$expr"
         ;;
     garbage)
         printf '%s\n' 'Unexpected first line' 'Unexpected final line'
@@ -74,7 +79,7 @@ case $mode in
         exit 1
         ;;
     429-status)
-        /usr/bin/jq 'del(.error_type)' "$FAKE_GA_FIXTURES/429.json" >&2
+        jq 'del(.error_type)' "$FAKE_GA_FIXTURES/429.json" >&2
         exit 1
         ;;
     auth|auth-message)
@@ -101,6 +106,9 @@ case $mode in
         ;;
     sleep)
         exec sleep 30
+        ;;
+    killed)
+        exit 137
         ;;
     *)
         exit 2
