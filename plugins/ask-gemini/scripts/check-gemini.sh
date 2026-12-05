@@ -1,60 +1,52 @@
 #!/bin/bash
-# check-gemini.sh - Verify Antigravity CLI (agy) installation and configuration
-#
-# Background:
-#   Google transitioned "Gemini CLI" to "Antigravity CLI" (binary: agy).
-#   Gemini CLI stopped serving requests on 2026-06-18 for Google AI Pro/Ultra
-#   and free-tier users, so this plugin now uses `agy`.
-#   See: https://antigravity.google
-#
-# Output contract: all human-readable diagnostics go to stderr; stdout is left
-# clean so callers (gemini-search.sh) can include the search result verbatim.
-# Success/failure is signalled via the exit code.
+# Verify the CLI and report only the source of its credentials.
 
-set -e
-set -o pipefail
+ask_gemini_resolve_bin() {
+    if GEMINI_API_BIN=$(command -v gemini-api); then
+        return 0
+    fi
+    if [[ -n ${HOME:-} && -x "$HOME/.local/bin/gemini-api" ]]; then
+        GEMINI_API_BIN="$HOME/.local/bin/gemini-api"
+        return 0
+    fi
+    return 1
+}
 
-INSTALL_CMD="curl -fsSL https://antigravity.google/cli/install.sh | bash"
+ask_gemini_check() {
+    local credential_source
 
-# Resolve agy: PATH first, then the default install location (~/.local/bin).
-# The installer adds ~/.local/bin to PATH via shell profiles, but a
-# non-interactive shell may not have sourced them yet.
-if command -v agy >/dev/null 2>&1; then
-    AGY_BIN="$(command -v agy)"
-elif [ -x "$HOME/.local/bin/agy" ]; then
-    AGY_BIN="$HOME/.local/bin/agy"
-else
-    AGY_BIN=""
-fi
-
-if [ -z "$AGY_BIN" ]; then
-    # agy is missing. If the legacy Gemini CLI is present, give a
-    # migration-focused message; otherwise a plain install message.
-    if command -v gemini >/dev/null 2>&1; then
-        echo "ERROR: Antigravity CLI (agy) is not installed, but the legacy Gemini CLI was found." >&2
-        echo "" >&2
-        echo "Google replaced Gemini CLI with Antigravity CLI. Gemini CLI stopped serving" >&2
-        echo "requests on 2026-06-18 (AI Pro/Ultra/free tier). Please migrate to 'agy':" >&2
-        echo "" >&2
-        echo "  1. Install Antigravity CLI:" >&2
-        echo "       $INSTALL_CMD" >&2
-        echo "  2. Sign in (one-time, opens a browser):" >&2
-        echo "       agy" >&2
-        echo "  3. (Optional) Import your old Gemini settings:" >&2
-        echo "       agy plugin import gemini" >&2
-        echo "" >&2
-        echo "After signing in, re-run your search." >&2
-        exit 1
+    if ! ask_gemini_resolve_bin; then
+        cat >&2 <<'INSTALL'
+ERROR: gemini-api is not installed.
+Download your platform's archive and checksums.txt from the same GitHub release:
+  https://github.com/google-gemini/gemini-api-cli/releases/tag/v0.6.0
+In the download directory, run shasum -a 256 -c --ignore-missing checksums.txt
+(or sha256sum -c --ignore-missing checksums.txt). Confirm your archive reports OK
+before extracting it and putting gemini-api on PATH or in ~/.local/bin.
+Official installer (runs without verifying the archive checksum):
+  curl -fsSL https://raw.githubusercontent.com/google-gemini/gemini-api-cli/main/scripts/install.sh | bash
+Earlier versions of this plugin used agy (Antigravity CLI); it is no longer used.
+INSTALL
+        return 1
     fi
 
-    echo "ERROR: Antigravity CLI (agy) is not installed." >&2
-    echo "" >&2
-    echo "To install Antigravity CLI:" >&2
-    echo "  $INSTALL_CMD" >&2
-    echo "" >&2
-    echo "Then run 'agy' once to sign in (opens a browser for OAuth)." >&2
-    exit 1
-fi
+    credential_source=$("$GEMINI_API_BIN" whoami --no-interactive --color never --jq '[.credentials["api-key"].source, .credentials["access-token"].source] | map(select(. != null and . != "unset")) | .[0] // "unset"') || return 1
+    case "$credential_source" in
+        env|keyring|config)
+            printf 'OK: gemini-api at %s; credential source: %s\n' "$GEMINI_API_BIN" "$credential_source" >&2
+            ;;
+        unset)
+            printf '%s\n' 'ERROR: No Gemini API credentials. Use export GEMINI_API_KEY=… or run gemini-api configure.' >&2
+            return 3
+            ;;
+        *)
+            printf '%s\n' 'ERROR: Unexpected credential source from gemini-api whoami.' >&2
+            return 1
+            ;;
+    esac
+}
 
-echo "OK: Antigravity CLI (agy) is installed at $AGY_BIN." >&2
-exit 0
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+    ask_gemini_check
+    exit $?
+fi

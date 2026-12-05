@@ -1,0 +1,19 @@
+{
+  "status": "completed",
+  "steps": [
+    {"type": "google_search_result", "search_suggestions": "<p>Search suggestions</p>"},
+    {"type": "model_output", "content": [
+      {"type": "text", "text": "First finding.\n", "annotations": [
+        {"type": "url_citation", "url": "https://example.com/b", "start_index": 0, "end_index": 14},
+        {"type": "ignored", "url": "https://example.com/ignored"}
+      ]},
+      {"type": "image", "text": "Not answer text"}
+    ]},
+    {"type": "model_output", "content": [
+      {"type": "text", "text": "Second finding.", "annotations": [
+        {"type": "url_citation", "url": "https://example.com/a", "start_index": 0, "end_index": 15},
+        {"type": "url_citation", "url": "https://example.com/b", "start_index": 0, "end_index": 15}
+      ]}
+    ]}
+  ]
+}

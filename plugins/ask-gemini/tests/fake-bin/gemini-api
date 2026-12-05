@@ -1,0 +1,108 @@
+#!/bin/bash
+set -euo pipefail
+
+command_name=$1
+shift
+logged_args=()
+for arg in "$@"; do
+    if [[ $arg == *"$GEMINI_API_KEY"* ]]; then
+        # Keep evidence of argv leakage without storing the sentinel itself.
+        : > "$FAKE_GA_LOG.key-in-argv"
+        arg='[test credential redacted]'
+    fi
+    logged_args+=("${arg//$'\n'/\\n}")
+done
+printf '%s\n' "$command_name" "${logged_args[@]+"${logged_args[@]}"}" >> "$FAKE_GA_LOG"
+
+args=("$@")
+expr=
+while (( $# > 0 )); do
+    case $1 in
+        --jq) expr=$2; shift ;;
+    esac
+    shift
+done
+
+if [[ $command_name == whoami ]]; then
+    if [[ ${FAKE_GA_KEY_SOURCE:-env} == error ]]; then
+        printf '%s\n' 'Synthetic whoami error.' >&2
+        exit 2
+    fi
+    /usr/bin/jq -n --arg source "${FAKE_GA_KEY_SOURCE:-env}" \
+        --arg token_source "${FAKE_GA_TOKEN_SOURCE:-unset}" \
+        '{"credentials":{"api-key":{"source":$source,"value":"SE******89"},"access-token":{"source":$token_source}}}' |
+        /usr/bin/jq -r "${expr:-.}"
+    exit
+fi
+[[ $command_name == generate ]] || exit 2
+
+cat > "$FAKE_GA_LOG.stdin"
+mode=${FAKE_GA_MODE:-ok}
+case $mode in
+    contract)
+        # Only the test binary's dry-run path is reachable from this shim.
+        rc=2
+        if [[ ! -e $FAKE_GA_LOG.key-in-argv ]] &&
+            ! printf '%s\n' "${args[@]}" | grep -Eq '^--$|^--dry-run|^--(api-key|access-token|debug|include-headers)(=|$)|^-d$'; then
+            rc=0
+            env -i HOME="$FAKE_GA_REAL_HOME" PATH=/usr/bin:/bin \
+                GEMINI_NO_KEYRING=1 GEMINI_API_KEY="$GEMINI_API_KEY" \
+                "$FAKE_GA_REAL_BIN" generate --dry-run "${args[@]}" \
+                < "$FAKE_GA_LOG.stdin" > "$FAKE_GA_LOG.dry-run" 2> "$FAKE_GA_LOG.dry-run.stderr" || rc=$?
+        fi
+        printf '%s\n' "$rc" > "$FAKE_GA_LOG.dry-run.rc"
+        mode=ok
+        ;;
+esac
+
+case $mode in
+    ok|no-citations|empty|incomplete|failed)
+        /usr/bin/jq -r "$expr" "$FAKE_GA_FIXTURES/$mode.json"
+        if [[ $mode == ok ]]; then
+            printf '%s\n' 'Synthetic CLI notice.' >&2
+        fi
+        ;;
+    inline-sources)
+        /usr/bin/jq '.steps[0].content[0].text += "\n\nSources:\n- https://example.com/inline"' \
+            "$FAKE_GA_FIXTURES/no-citations.json" | /usr/bin/jq -r "$expr"
+        ;;
+    garbage)
+        printf '%s\n' 'Unexpected first line' 'Unexpected final line'
+        ;;
+    429)
+        cat "$FAKE_GA_FIXTURES/429.json" >&2
+        exit 1
+        ;;
+    429-status)
+        /usr/bin/jq 'del(.error_type)' "$FAKE_GA_FIXTURES/429.json" >&2
+        exit 1
+        ;;
+    auth|auth-message)
+        cat "$FAKE_GA_FIXTURES/auth.json" >&2
+        if [[ $mode == auth ]]; then exit 3; fi
+        exit 1
+        ;;
+    auth-exit)
+        printf '%s\n' 'Synthetic authentication failure.' >&2
+        exit 3
+        ;;
+    usage)
+        printf '%s\n' 'Synthetic CLI usage error.' >&2
+        exit 2
+        ;;
+    runtime)
+        printf '%s\n' 'Partial CLI output.'
+        printf '%s\n' 'Synthetic CLI runtime error.' >&2
+        exit 1
+        ;;
+    http-timeout)
+        printf '%s\n' 'context deadline exceeded (Client.Timeout exceeded while awaiting headers)' >&2
+        exit 1
+        ;;
+    sleep)
+        exec sleep 30
+        ;;
+    *)
+        exit 2
+        ;;
+esac
