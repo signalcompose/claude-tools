@@ -1,0 +1,4 @@
+{
+  "status": "incomplete",
+  "steps": [{"type": "model_output", "content": [{"type": "text", "text": "A partial finding."}]}]
+}

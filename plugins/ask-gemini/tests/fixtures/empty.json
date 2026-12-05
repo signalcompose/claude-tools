@@ -1,0 +1,7 @@
+{
+  "status": "completed",
+  "steps": [
+    {"type": "google_search_result"},
+    {"type": "model_output", "content": [{"type": "text", "text": " \t\n"}]}
+  ]
+}

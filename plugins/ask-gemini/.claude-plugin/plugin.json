@@ -1,11 +1,11 @@
 {
   "name": "ask-gemini",
-  "description": "Google Antigravity CLI (agy) integration for web search (formerly Gemini CLI)",
+  "description": "Web search using the Gemini API (gemini-api) with Google Search grounding",
   "author": {
     "name": "Signal compose",
     "email": "contact@signalcompose.com"
   },
   "repository": "https://github.com/signalcompose/claude-tools",
   "license": "MIT",
-  "keywords": ["antigravity", "agy", "gemini", "google", "web-search", "ai"]
+  "keywords": ["gemini", "gemini-api", "google", "web-search", "grounding", "ai"]
 }

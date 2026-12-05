@@ -51,7 +51,7 @@
     },
     {
       "name": "ask-gemini",
-      "description": "Google Antigravity CLI (agy) integration for web search (formerly Gemini CLI)",
+      "description": "Web search using the Gemini API (gemini-api) with Google Search grounding",
       "source": "./plugins/ask-gemini",
       "category": "productivity",
       "homepage": "https://github.com/signalcompose/claude-tools/tree/main/plugins/ask-gemini"

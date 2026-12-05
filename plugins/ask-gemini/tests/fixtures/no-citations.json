@@ -1,0 +1,4 @@
+{
+  "status": "completed",
+  "steps": [{"type": "model_output", "content": [{"type": "text", "text": "An answer without citations."}]}]
+}
