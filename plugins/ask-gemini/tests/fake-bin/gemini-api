@@ -49,7 +49,7 @@ cat > "$FAKE_GA_LOG.stdin"
 mode=${FAKE_GA_MODE:-ok}
 case $mode in
     contract)
-        # Only the test binary's dry-run path is reachable from this shim.
+        # This shim calls the real gemini-api only with generate --dry-run (no live request).
         rc=2
         if [[ ! -e $FAKE_GA_LOG.key-in-argv ]] &&
             ! printf '%s\n' "${args[@]}" | grep -Eq '^--$|^--dry-run|^--(api-key|access-token|debug|include-headers)(=|$)|^-d$'; then

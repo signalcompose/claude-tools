@@ -22,8 +22,8 @@ curl -fsSL https://raw.githubusercontent.com/google-gemini/gemini-api-cli/main/s
 
 Export `GEMINI_API_KEY` in the environment that launches Claude Code, or use
 `gemini-api configure` to configure the key, including storage in
-the OS keychain. An exported `GEMINI_API_KEY` takes precedence over the keychain.
-The prerequisite check uses `whoami` to report only the credential source.
+the OS keychain. If both are set, `gemini-api whoami` (or `check-gemini.sh`) shows
+which source is in use. The prerequisite check uses `whoami` to report only the credential source.
 It checks availability locally. Credential validity is checked by the API during
 a search. The plugin scripts keep the key out of their output and command-line arguments.
 
