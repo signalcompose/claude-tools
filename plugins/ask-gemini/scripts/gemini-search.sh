@@ -86,9 +86,9 @@ if (( rc != 0 )); then
     exit 1
 fi
 
-status=$(sed -n '1p' <<<"$result")
-steps=$(sed -n '2p' <<<"$result")
-answer_info=$(sed -n '3p' <<<"$result")
+# Lines 1-3 are the header from JQ_EXPR; the rest is the answer and its Sources.
+{ IFS= read -r status || true; IFS= read -r steps || true; IFS= read -r answer_info || true; } <<<"$result"
+body=${result#*$'\n'*$'\n'*$'\n'}
 if [[ $status != status=* || $steps != steps=* || ! $answer_info =~ ^answer_chars=([0-9]+)\ citations=([0-9]+)$ ]]; then
     printf 'ERROR: Unexpected gemini-api output format.\n%s\n' "$result" >&2
     exit 1
@@ -100,7 +100,7 @@ if [[ $status != status=completed ]]; then
     printf 'ERROR: Gemini API search did not complete (%s; %s).\n' "$status" "$steps" >&2
     if [[ $answer_chars != 0 ]]; then
         printf 'Partial answer (%s):\n' "$status" >&2
-        sed '1,3d' <<<"$result" >&2
+        printf '%s\n' "$body" >&2
     fi
     exit 5
 fi
@@ -111,4 +111,4 @@ fi
 if [[ $citation_count == 0 ]]; then
     printf '%s\n' 'NOTE: no url_citation annotations; sources may be inline in the answer.' >&2
 fi
-sed '1,3d' <<<"$result"
+printf '%s\n' "$body"
